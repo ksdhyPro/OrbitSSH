@@ -61,6 +61,8 @@ export interface AiModelConfig {
 
 export interface AiSettings {
   enabled: boolean;
+  /** 普通模式使用右侧面板，AI 模式使用对话主工作区。 */
+  workspace: boolean;
   /** 是否允许 AI 请求操作其他已保存服务器，默认关闭。 */
   allowCrossServerOperations: boolean;
   /** 是否允许本机第三方 AI 通过 MCP 使用 SSH，默认关闭。 */
@@ -137,7 +139,8 @@ export const defaultAppSettings: AppSettings = {
     updateFeedUrl: "",
   },
   ai: {
-    enabled: false,
+    enabled: true,
+    workspace: false,
     allowCrossServerOperations: false,
     allowMcpAccess: false,
     allowMcpSftpAccess: false,

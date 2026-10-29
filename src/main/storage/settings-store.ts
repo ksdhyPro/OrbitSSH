@@ -195,7 +195,9 @@ function normalizeAiSettings(value: Partial<AiSettings> | undefined): AiSettings
     : (configs[0]?.id ?? "");
 
   return {
-    enabled: Boolean(value?.enabled),
+    // 旧版 enabled 同时决定布局；迁移后两种布局都可使用 AI。
+    enabled: value?.workspace === undefined ? true : Boolean(value.enabled),
+    workspace: typeof value?.workspace === "boolean" ? value.workspace : Boolean(value?.enabled),
     // 旧版本没有该字段，只有明确保存为 true 时才允许跨服务器操作。
     allowCrossServerOperations: value?.allowCrossServerOperations === true,
     // MCP 拥有完整远程命令执行能力，旧版本和未显式开启时必须保持关闭。

@@ -475,7 +475,7 @@ watch(
         </div>
       </nav>
 
-      <div v-if="aiWorkspace" class="ai-workspace-main">
+      <div v-show="aiWorkspace" class="ai-workspace-main">
         <slot />
       </div>
 

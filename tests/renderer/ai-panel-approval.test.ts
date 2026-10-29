@@ -1,7 +1,11 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { defineComponent, h, nextTick, ref, Teleport } from "vue";
 
 import AiPanel from "../../src/renderer/components/AiPanel.vue";
+import AiSidebarDock from "../../src/renderer/components/AiSidebarDock.vue";
+import { installOrbitApiMock } from "./helpers/orbit-api";
 import type { AiCommandCard } from "../../src/shared/ai";
 
 function createCard(overrides: Partial<AiCommandCard> = {}): AiCommandCard {
@@ -67,6 +71,43 @@ describe("AiPanel 跨服务器审批", () => {
 });
 
 describe("AiPanel 工作区标题栏", () => {
+  it("两种布局间移动同一个面板，保留消息和待审批命令", async () => {
+    installOrbitApiMock();
+    setActivePinia(createPinia());
+    const source = mountPanel([createCard()]);
+    const props = source.props();
+    source.unmount();
+    const workspace = ref(false);
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h("div", [
+            h("div", { class: "workspace-host" }, [
+              h(Teleport, { to: "#ai-sidebar-host", disabled: workspace.value, defer: true }, [
+                h(AiPanel, { ...props, layout: workspace.value ? "workspace" : "panel" }),
+              ]),
+            ]),
+            h(AiSidebarDock, { workspace: workspace.value }),
+          ]),
+      }),
+      { attachTo: document.body },
+    );
+    await nextTick();
+    const panelElement = wrapper.getComponent(AiPanel).element;
+    expect(wrapper.find("#ai-sidebar-host .ai-panel").exists()).toBe(true);
+    expect(wrapper.find('[role="separator"]').exists()).toBe(true);
+    workspace.value = true;
+    await nextTick();
+    expect(wrapper.find(".workspace-host .ai-panel-workspace").exists()).toBe(true);
+    expect(wrapper.find('[role="separator"]').exists()).toBe(false);
+    workspace.value = false;
+    await nextTick();
+    expect(wrapper.getComponent(AiPanel).element).toBe(panelElement);
+    expect(wrapper.get("#ai-sidebar-host .ai-panel").text()).toContain("重启数据库");
+    expect(wrapper.get(".ai-approval-popover").text()).toContain("prod-db");
+    wrapper.unmount();
+  });
+
   it("AI 模式下提供打开 SSH 入口，点击后请求打开终端弹窗", async () => {
     const wrapper = mountPanel([]);
     const openSsh = wrapper.findAll("button").find(button => button.text() === "打开 SSH");

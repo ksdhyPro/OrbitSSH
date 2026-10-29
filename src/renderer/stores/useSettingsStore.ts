@@ -43,6 +43,7 @@ export const useSettingsStore = defineStore("settings", () => {
       },
       ai: {
         enabled: appSettings.ai.enabled,
+        workspace: appSettings.ai.workspace,
         allowCrossServerOperations: appSettings.ai.allowCrossServerOperations,
         allowMcpAccess: appSettings.ai.allowMcpAccess,
         allowMcpSftpAccess: appSettings.ai.allowMcpSftpAccess,
@@ -123,6 +124,7 @@ export const useSettingsStore = defineStore("settings", () => {
   async function updateAiSettings(value: AiSettings): Promise<void> {
     Object.assign(appSettings.ai, {
       enabled: value.enabled,
+      workspace: value.workspace,
       allowCrossServerOperations: value.allowCrossServerOperations,
       allowMcpAccess: value.allowMcpAccess,
       allowMcpSftpAccess: value.allowMcpSftpAccess,

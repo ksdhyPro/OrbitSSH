@@ -203,6 +203,7 @@ const orbitSSHApi = {
       return () => ipcRenderer.removeListener("port-forward:status", listener);
     },
   },
+  // 工作区布局随共享 AppSettings 读写，普通模式和 AI 模式共用同一对话接口。
   settings: {
     get: () => ipcRenderer.invoke("settings:get") as Promise<AppSettings>,
     save: (settings: AppSettings) =>

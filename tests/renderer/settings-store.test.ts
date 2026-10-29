@@ -37,6 +37,7 @@ describe("useSettingsStore 保存", () => {
   }
 
   it.each([
+    ["workspace", true],
     ["allowCrossServerOperations", true],
     ["allowMcpAccess", true],
     ["allowMcpSftpAccess", true],

@@ -14,6 +14,7 @@ import AutomationSidebar from "./components/AutomationSidebar.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import UpdateDialog from "./components/UpdateDialog.vue";
 import AiPanel from "./components/AiPanel.vue";
+import AiSidebarDock from "./components/AiSidebarDock.vue";
 import SftpPanel from "./components/SftpPanel.vue";
 import SftpPathPromptDialog from "./components/SftpPathPromptDialog.vue";
 import TerminalPanel from "./components/TerminalPanel.vue";
@@ -60,15 +61,13 @@ const isPortForwardDialogOpen = ref(false);
 const isUpdateDialogOpen = ref(false);
 let stopAppMenuListener: (() => void) | null = null;
 
-// core：API 代理（响应式）+ 日志（普通函数）
 const { orbitSSHApi } = storeToRefs(coreStore);
 const writeRendererLog = coreStore.writeRendererLog;
 
-// settings：appSettings 是 reactive 对象，直接取引用即保留响应性
 const appSettings = settingsStore.appSettings;
 
-// AI 模式（即开启 AI）以对话为主视图，左侧仅保留服务器列表。
-const isAiWorkspace = computed(() => appSettings.ai.enabled);
+// AI 主工作区只保留服务器列表；普通模式保留全部左侧面板。
+const isAiWorkspace = computed(() => appSettings.ai.workspace);
 const {
   sidebarPanelsElement,
   displayedSidebarPanels,
@@ -126,7 +125,7 @@ const { isWindowMaximized, isWindowFullScreen } = storeToRefs(windowStore);
 const { minimizeWindow, toggleMaximizeWindow, closeWindow } = windowStore;
 
 // sidebar
-const { sidebarWidth, isResizingSidebar } = storeToRefs(sidebarStore);
+const { sidebarWidth, isResizingSidebar, aiPanelWidth } = storeToRefs(sidebarStore);
 const { startSidebarResize } = sidebarStore;
 
 // downloads
@@ -175,6 +174,7 @@ const {
 } = storeToRefs(terminalsStore);
 
 const {
+  isPanelOpen: isAiPanelOpen,
   mode: aiMode,
   inputText: aiInputText,
   isSending: isAiSending,
@@ -188,6 +188,7 @@ const {
 } = storeToRefs(aiStore);
 
 const {
+  togglePanel: toggleAiPanel,
   setMode: setAiMode,
   setActiveTabId: setAiActiveTabId,
   startNewConversation: startNewAiConversation,
@@ -545,7 +546,6 @@ function handleWindowResize(): void {
 }
 
 // 设置变更（含初始加载）后应用到终端；选区色变化时同步刷新 CodeMirror 主题。
-// 原 updateTerminalSetting/loadAppSettings 内联的副作用改由这里统一协调。
 watch(
   () => ({ ...appSettings.terminal }),
   (cur, prev) => {
@@ -572,10 +572,15 @@ watch(sidebarWidth, () => {
   scheduleTerminalFit();
 });
 
+// 右侧 AI 面板宽度和收起状态改变时，同步终端尺寸。
+watch([aiPanelWidth, isAiPanelOpen], () => scheduleTerminalFit());
+
 // 切换普通/AI 模式会改变左侧面板与终端所在区域，需要重新计算侧栏高度。
 watch(isAiWorkspace, async () => {
+  sidebarStore.stopAiPanelResize();
   await nextTick();
   refreshSidebarPanelsHeight();
+  scheduleTerminalFit();
 });
 
 watch(
@@ -642,6 +647,7 @@ onUnmounted(() => {
   window.removeEventListener("resize", handleWindowResize);
   window.removeEventListener("keydown", handleGlobalKeydown);
   sidebarStore.stopSidebarResize();
+  sidebarStore.stopAiPanelResize();
 });
 </script>
 
@@ -681,7 +687,18 @@ onUnmounted(() => {
       @close="isPortForwardDialogOpen = false"
     />
 
-    <div class="content-shell" :style="{ '--sidebar-width': `${sidebarWidth}px` }">
+    <div
+      class="content-shell"
+      :style="{
+        '--sidebar-width': `${sidebarWidth}px`,
+        '--ai-panel-track-width': isAiWorkspace
+          ? '0px'
+          : isAiPanelOpen
+            ? `${aiPanelWidth}px`
+            : '42px',
+        '--ai-panel-resizer-width': !isAiWorkspace && isAiPanelOpen ? '6px' : '0px',
+      }"
+    >
       <aside ref="sidebarPanelsElement" class="sidebar">
         <template v-for="panel in displayedSidebarPanels" :key="panel">
           <div
@@ -827,36 +844,41 @@ onUnmounted(() => {
         @close-search="closeTerminalSearch"
         @open-connection-dialog="openConnectionDialog"
       >
-        <AiPanel
-          layout="workspace"
-          :open="true"
-          :enabled="appSettings.ai.enabled"
-          :mode="aiMode"
-          :input-text="aiInputText"
-          :is-sending="isAiSending"
-          :error="aiError"
-          :messages="aiMessages"
-          :command-cards="aiCommandCards"
-          :context-usage="aiContextUsage"
-          :should-suggest-new-conversation="shouldSuggestNewConversation"
-          :conversations="aiConversations"
-          :active-conversation-id="aiActiveConversationId"
-          :context="aiContext"
-          :configs="appSettings.ai.configs"
-          :active-config-id="appSettings.ai.activeConfigId"
-          @set-mode="setAiMode"
-          @update-input-text="aiInputText = $event"
-          @send="sendAiMessage(aiContext)"
-          @stop="cancelAiMessage(aiContext)"
-          @start-new-conversation="startNewAiConversation(activeTabId)"
-          @switch-conversation="switchAiConversation($event)"
-          @delete-conversation="deleteAiConversation($event)"
-          @run-approved="runAiApprovedCommand"
-          @reject-approval="rejectAiApproval"
-          @select-model="updateAiSetting('activeConfigId', $event)"
-          @open-ssh="openTerminalDialog(activeTabId)"
-        />
+        <!-- 移动同一个 AI 面板，切换布局时保留消息视图和输入状态。 -->
+        <Teleport to="#ai-sidebar-host" :disabled="isAiWorkspace" defer>
+          <AiPanel
+            :layout="isAiWorkspace ? 'workspace' : 'panel'"
+            :open="isAiWorkspace || isAiPanelOpen"
+            :enabled="appSettings.ai.enabled"
+            :mode="aiMode"
+            :input-text="aiInputText"
+            :is-sending="isAiSending"
+            :error="aiError"
+            :messages="aiMessages"
+            :command-cards="aiCommandCards"
+            :context-usage="aiContextUsage"
+            :should-suggest-new-conversation="shouldSuggestNewConversation"
+            :conversations="aiConversations"
+            :active-conversation-id="aiActiveConversationId"
+            :context="aiContext"
+            :configs="appSettings.ai.configs"
+            :active-config-id="appSettings.ai.activeConfigId"
+            @toggle="toggleAiPanel"
+            @set-mode="setAiMode"
+            @update-input-text="aiInputText = $event"
+            @send="sendAiMessage(aiContext)"
+            @stop="cancelAiMessage(aiContext)"
+            @start-new-conversation="startNewAiConversation(activeTabId)"
+            @switch-conversation="switchAiConversation($event)"
+            @delete-conversation="deleteAiConversation($event)"
+            @run-approved="runAiApprovedCommand"
+            @reject-approval="rejectAiApproval"
+            @select-model="updateAiSetting('activeConfigId', $event)"
+            @open-ssh="openTerminalDialog(activeTabId)"
+          />
+        </Teleport>
       </TerminalPanel>
+      <AiSidebarDock :workspace="isAiWorkspace" />
     </div>
 
     <ConnectionDialog

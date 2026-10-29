@@ -4,9 +4,10 @@ import { getStyleDeclarations, hasStyleRule } from "./helpers/styles";
 
 // jsdom 不计算布局，这里用 PostCSS 解析样式表，校验关键布局约束的最终声明值。
 describe("AI 面板布局", () => {
-  it("AI 模式下对话区作为主视图，不再占用内容区右侧列", () => {
+  it("内容区为 AI 侧栏保留独立列，可在主工作区收为零", () => {
     const contentShell = getStyleDeclarations(".content-shell");
-    expect(Object.entries(contentShell).join(";")).not.toContain("--ai-panel-track-width");
+    expect(contentShell["grid-template-columns"]).toContain("--ai-panel-track-width");
+    expect(getStyleDeclarations(".ai-sidebar-host")["grid-column"]).toBe("5");
 
     const panel = getStyleDeclarations(".ai-panel");
     expect(panel.width).toBe("100%");

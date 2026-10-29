@@ -60,7 +60,7 @@ const themeModeOptions: SegmentedOption<AppThemeMode>[] = [
   { value: "light", label: "浅色" },
 ];
 
-// 工作模式直接映射 ai.enabled：普通模式关闭 AI，AI 模式开启 AI 并切换为对话主视图。
+// 工作模式只切换布局，普通模式仍可在右侧使用 AI。
 const workModeOptions: SegmentedOption<boolean>[] = [
   { value: false, label: "普通模式" },
   { value: true, label: "AI 模式" },
@@ -308,15 +308,15 @@ function openAiConfigDialog(): void {
             <div>
               <h3>工作模式</h3>
               <p>
-                普通模式以终端为主，不启用 AI；AI 模式以 AI 对话为主视图，SSH 在后台连接，可通过 AI
-                助手标题栏的「打开 SSH」查看终端。
+                普通模式以终端为主，右侧显示 AI 侧栏；AI 模式以 AI 对话为主视图，SSH
+                在后台连接，可通过 AI 助手标题栏的「打开 SSH」查看终端。
               </p>
             </div>
             <SegmentedControl
-              :model-value="appSettings.ai.enabled"
+              :model-value="appSettings.ai.workspace"
               :options="workModeOptions"
               ariaLabel="工作模式"
-              @update:model-value="emit('updateAiSetting', 'enabled', $event)"
+              @update:model-value="emit('updateAiSetting', 'workspace', $event)"
             />
           </div>
 

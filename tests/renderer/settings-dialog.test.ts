@@ -25,6 +25,18 @@ function mountDialog(
 }
 
 describe("SettingsDialog · AI", () => {
+  it("工作模式仅切换布局，普通模式仍启用 AI", async () => {
+    const wrapper = mountDialog("ai", settings => {
+      settings.ai.workspace = true;
+    });
+    await wrapper
+      .findAll("button")
+      .find(button => button.text() === "普通模式")!
+      .trigger("click");
+    expect(wrapper.emitted("updateAiSetting")).toEqual([["workspace", false]]);
+    expect(wrapper.props("appSettings").ai.enabled).toBe(true);
+  });
+
   it.each([
     ["是否允许跨服务器执行操作", "allowCrossServerOperations"],
     ["允许第三方 AI 通过 MCP 使用 SSH", "allowMcpAccess"],

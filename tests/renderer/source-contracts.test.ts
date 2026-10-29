@@ -15,17 +15,17 @@ const terminalPanel = () => readSource("src/renderer/components/TerminalPanel.vu
 const dataTransferDialog = () => readSource("src/renderer/components/DataTransferDialog.vue");
 
 describe("App 布局与工作模式", () => {
-  it("普通模式不渲染 AI 对话，AI 模式只保留服务器面板并把 AI 作为主视图", () => {
+  it("普通模式显示 AI 侧栏，AI 模式只保留服务器面板并把 AI 作为主视图", () => {
     const source = app();
-    expect(source).toMatch(/const isAiWorkspace = computed\(\(\) => appSettings\.ai\.enabled\)/);
+    expect(source).toMatch(/const isAiWorkspace = computed\(\(\) => appSettings\.ai\.workspace\)/);
     // AI 模式只保留服务器面板由 sidebar-panels.test.ts 验证。
     expect(source).toMatch(/useSidebarPanels\(\{\s*appSettings,\s*isAiWorkspace,/);
     expect(source).toMatch(/:ai-workspace="isAiWorkspace"/);
-    expect(source).toMatch(/<AiPanel\s+layout="workspace"/);
-    expect(source).not.toMatch(/startAiPanelResize/);
+    expect(source).toContain(":layout=\"isAiWorkspace ? 'workspace' : 'panel'\"");
+    expect(source).toContain('<AiSidebarDock :workspace="isAiWorkspace" />');
     expect(source).toMatch(/:context-usage="aiContextUsage"/);
     expect(terminalPanel()).toMatch(
-      /<div v-if="aiWorkspace" class="ai-workspace-main">\s*<slot \/>/,
+      /<div v-show="aiWorkspace" class="ai-workspace-main">\s*<slot \/>/,
     );
   });
 

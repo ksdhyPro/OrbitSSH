@@ -12,12 +12,22 @@
 
 .content-shell {
   display: grid;
-  /* AI 模式下对话区位于终端标签页下方的主视图，不再单独占用右侧列。 */
+  /* AI 主工作区将右侧两列收为零，普通模式保留可拖拽的 AI 侧栏。 */
   grid-template-columns:
     var(--sidebar-width, 320px)
     6px
-    minmax(0, 1fr);
+    minmax(0, 1fr)
+    var(--ai-panel-resizer-width, 0px)
+    var(--ai-panel-track-width, 0px);
   grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ai-sidebar-host {
+  display: grid;
+  grid-column: 5;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
