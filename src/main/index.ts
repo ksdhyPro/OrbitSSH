@@ -1,3 +1,5 @@
+import { registerAdminIpc } from "./ipc/admin-ipc.js";
+import { adminManager } from "./privilege/admin-service.js";
 import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,6 +110,7 @@ async function requestAppQuit(): Promise<void> {
 
   await cleanupTransfersBeforeQuit();
   isQuitting = true;
+  adminManager.closeWhere(() => true);
   cleanupConnections();
   app.quit();
 }
@@ -378,6 +381,7 @@ function registerBaseIpc(): void {
   registerWindowIpc();
   registerUpdateIpc();
   registerAiIpc();
+  registerAdminIpc();
 }
 
 function openExternalLink(url: string): void {
@@ -473,6 +477,7 @@ app.on("before-quit", event => {
 
   isQuitting = true;
   void stopMcpIpcServer();
+  adminManager.closeWhere(() => true);
   cleanupConnections();
 });
 
@@ -491,6 +496,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 }
 
 app.on("window-all-closed", () => {
+  adminManager.closeWhere(() => true);
   cleanupConnections();
 
   if (process.platform !== "darwin") {

@@ -1,3 +1,4 @@
+import { adminManager } from "../privilege/admin-service.js";
 import type { WebContents } from "electron";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -479,6 +480,7 @@ function createLocalTerminalSession(
       data: { tabId, exitCode: event.exitCode, signal: event.signal },
     });
     sendStatus(session, "disconnected");
+    adminManager.closeWhere(owner => owner.startsWith(`builtin:${tabId}:`));
     terminalSessions.delete(tabId);
     clearRemoteSystemStatsCache(tabId);
   });
@@ -660,6 +662,7 @@ export function openTerminalSession(
     .on("close", () => {
       if (isCurrentTerminalSession(session)) {
         sendStatus(session, "disconnected");
+        adminManager.closeWhere(owner => owner.startsWith(`builtin:${tabId}:`));
         terminalSessions.delete(tabId);
         clearRemoteSystemStatsCache(tabId);
       }
@@ -758,6 +761,7 @@ export function closeTerminalSession(tabId: string): void {
     return;
   }
 
+  adminManager.closeWhere(owner => owner.startsWith(`builtin:${tabId}:`));
   terminalSessions.delete(tabId);
   clearRemoteSystemStatsCache(tabId);
   if (session.kind === "local") {
@@ -800,6 +804,7 @@ export function reconnectTerminalSession(
     const sessionWebContents = existing?.webContents ?? webContents;
 
     if (existing?.kind === "local") {
+      adminManager.closeWhere(owner => owner.startsWith(`builtin:${tabId}:`));
       terminalSessions.delete(tabId);
       existing.localPty.kill();
     }
@@ -925,6 +930,7 @@ export function reconnectTerminalSession(
     .on("close", () => {
       if (isCurrentTerminalSession(session)) {
         sendStatus(session, "disconnected");
+        adminManager.closeWhere(owner => owner.startsWith(`builtin:${tabId}:`));
         terminalSessions.delete(tabId);
         clearRemoteSystemStatsCache(tabId);
       }

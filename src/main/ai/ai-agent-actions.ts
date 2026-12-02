@@ -1,3 +1,5 @@
+import { adminManager, builtinAdminOwner } from "../privilege/admin-service.js";
+import { requestBuiltinAdminAccess } from "../privilege/builtin-admin.js";
 import type {
   AiChatInput,
   AiChatResult,
@@ -35,6 +37,8 @@ interface EvaluatedCommand extends ParsedAiCommand {
 }
 
 export type EvaluatedAiAction =
+  | ({ type: "admin_shell" } & EvaluatedCommand)
+  | ({ type: "admin_request" } & EvaluatedCommand)
   | ({ type: "shell" } & EvaluatedCommand)
   | ({ type: "long_shell" } & EvaluatedCommand)
   | ({
@@ -133,7 +137,7 @@ function createCard(
     id: options.id ?? createId(),
     tabId: input.tabId,
     conversationId: input.conversationId,
-    command: getDisplayCommand(action),
+    command: action.type === "admin_shell" ? `[root] ${action.command}` : getDisplayCommand(action),
     reason: options.reason ?? action.reason,
     workingDirectory: action.type === "saved_server" ? undefined : getWorkingDirectory(input),
     targetServer:
@@ -162,6 +166,17 @@ function mergeCards(previousCards: AiCommandCard[], nextCard: AiCommandCard): Ai
 
 /** 把模型的一次工具调用归一化为 Agent 唯一动作。 */
 export function getNextAgentAction(parsed: ParsedAssistantResponse): EvaluatedAiAction | null {
+  const adminRequest = parsed.adminRequests?.[0];
+  if (adminRequest)
+    return {
+      ...adminRequest,
+      type: "admin_request",
+      command: "申请管理员权限",
+      risk: "high",
+      policy: { decision: "allow_autonomous", reason: "等待 UI 授权" },
+    };
+  const admin = parsed.adminCommands?.[0];
+  if (admin) return { ...admin, type: "admin_shell", policy: evaluateAiCommand(admin.command) };
   const saved = parsed.savedServerCommands?.find(
     item => item.command.trim() && item.serverName.trim(),
   );
@@ -219,7 +234,12 @@ export function createPolicyRejectionFeedback(
   return {
     type: "local_command_policy_rejection",
     toolCallId: action.toolCallId,
-    toolName: action.type === "long_shell" ? "run_long_shell_command" : "run_shell_command",
+    toolName:
+      action.type === "admin_shell"
+        ? "run_admin_shell_command"
+        : action.type === "long_shell"
+          ? "run_long_shell_command"
+          : "run_shell_command",
     retryCount,
     maxRetries,
     command: action.command,
@@ -322,27 +342,39 @@ async function executeShellAction(
       },
     });
     const result =
-      action.type === "long_shell"
-        ? await runLongCommandMonitor({
-            toolCallId: action.toolCallId,
-            command: action.command,
-            reason: action.reason,
-            risk: action.risk,
+      action.type === "admin_shell"
+        ? await adminManager.execute(
+            adminManager.find(
+              input.context.serverId,
+              builtinAdminOwner(input.tabId, input.conversationId),
+            )?.sessionId ?? "",
+            builtinAdminOwner(input.tabId, input.conversationId),
+            action.command,
+            getWorkingDirectory(input),
+            60_000,
             signal,
-            execute: onOutput =>
-              executeTerminalCommand(input.tabId, action.command, {
-                timeoutMs: LONG_COMMAND_TIMEOUT_MS,
-                signal,
-                workingDirectory: getWorkingDirectory(input),
-                onOutput,
-              }),
-            onProgress: request.onLongCommandProgress ?? (async () => undefined),
-          })
-        : await executeTerminalCommand(input.tabId, action.command, {
-            timeoutMs: 20_000,
-            signal,
-            workingDirectory: getWorkingDirectory(input),
-          });
+          )
+        : action.type === "long_shell"
+          ? await runLongCommandMonitor({
+              toolCallId: action.toolCallId,
+              command: action.command,
+              reason: action.reason,
+              risk: action.risk,
+              signal,
+              execute: onOutput =>
+                executeTerminalCommand(input.tabId, action.command, {
+                  timeoutMs: LONG_COMMAND_TIMEOUT_MS,
+                  signal,
+                  workingDirectory: getWorkingDirectory(input),
+                  onOutput,
+                }),
+              onProgress: request.onLongCommandProgress ?? (async () => undefined),
+            })
+          : await executeTerminalCommand(input.tabId, action.command, {
+              timeoutMs: 20_000,
+              signal,
+              workingDirectory: getWorkingDirectory(input),
+            });
     const resultStatus = getAiCommandResultStatus(result);
     const completedCard = createCard(input, action, resultStatus, {
       id: cardId,
@@ -365,7 +397,12 @@ async function executeShellAction(
     });
     const executedCommand: ExecutedAiCommandContext = {
       toolCallId: action.toolCallId,
-      toolName: action.type === "long_shell" ? "run_long_shell_command" : "run_shell_command",
+      toolName:
+        action.type === "admin_shell"
+          ? "run_admin_shell_command"
+          : action.type === "long_shell"
+            ? "run_long_shell_command"
+            : "run_shell_command",
       command: action.command,
       reason: action.reason,
       risk: action.risk,
@@ -388,7 +425,12 @@ async function executeShellAction(
         : String(error);
     request.onCommandExecuted?.({
       toolCallId: action.toolCallId,
-      toolName: action.type === "long_shell" ? "run_long_shell_command" : "run_shell_command",
+      toolName:
+        action.type === "admin_shell"
+          ? "run_admin_shell_command"
+          : action.type === "long_shell"
+            ? "run_long_shell_command"
+            : "run_shell_command",
       command: action.command,
       reason: action.reason,
       risk: action.risk,
@@ -540,6 +582,7 @@ function resolveSavedServerAction(
 export async function executeAgentAction(
   rawRequest: ExecuteAgentActionInput,
 ): Promise<AgentActionResult> {
+  if (rawRequest.action.type === "admin_request") return requestBuiltinAdminAccess(rawRequest);
   const resolved = resolveSavedServerAction(rawRequest);
   if ("status" in resolved) return resolved;
   const request = resolved;

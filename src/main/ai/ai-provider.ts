@@ -22,6 +22,8 @@ import {
   parseAiTokenUsage,
   parseRunLongShellToolCalls,
   parseRunShellToolCalls,
+  parseAdminCommandToolCalls,
+  parseAdminRequestToolCalls,
   parseSavedServerToolCalls,
   type ParsedAssistantResponse,
   type RawToolCall,
@@ -294,6 +296,8 @@ async function requestAiTurnOnce(
     );
     const acceptedToolCalls = protocolEvaluation.outcome === "tool_call" ? normalizedToolCalls : [];
     const commands = parseRunShellToolCalls(acceptedToolCalls);
+    const adminCommands = parseAdminCommandToolCalls(acceptedToolCalls);
+    const adminRequests = parseAdminRequestToolCalls(acceptedToolCalls);
     const longCommands = parseRunLongShellToolCalls(acceptedToolCalls);
     const progressReports = parseLongCommandProgressToolCalls(acceptedToolCalls);
     const savedServerCommands = parseSavedServerToolCalls(acceptedToolCalls);
@@ -379,6 +383,8 @@ async function requestAiTurnOnce(
     return {
       reply,
       commands,
+      adminCommands,
+      adminRequests,
       longCommands,
       progressReports,
       savedServerCommands,
@@ -497,6 +503,8 @@ export async function requestAiTurn(
   return {
     reply: result.reply,
     commands: result.commands,
+    adminCommands: result.adminCommands,
+    adminRequests: result.adminRequests,
     longCommands: result.longCommands,
     progressReports: result.progressReports,
     savedServerCommands: result.savedServerCommands,

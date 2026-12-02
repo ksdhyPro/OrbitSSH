@@ -199,7 +199,7 @@ export async function runAgentLoop(options: RunAgentLoopOptions): Promise<AiChat
         onTokenUsage: options.onTokenUsage,
       }),
     });
-    if (action.type === "long_shell") {
+    if (action.type === "long_shell" || action.type === "admin_request") {
       // 长命令等待不占用普通 Agent 的十分钟推理预算。
       budgetStartedAt += Date.now() - actionStartedAt;
     }

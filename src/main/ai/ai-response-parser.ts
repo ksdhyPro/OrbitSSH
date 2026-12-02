@@ -4,6 +4,8 @@ import type { AiTokenUsage } from "./ai-context-budget.js";
 export interface ParsedAssistantResponse {
   reply?: string;
   commands?: ParsedAiCommand[];
+  adminCommands?: ParsedAiCommand[];
+  adminRequests?: { toolCallId: string; reason: string }[];
   longCommands?: ParsedAiCommand[];
   progressReports?: ParsedAiProgressReport[];
   savedServerCommands?: ParsedAiSavedServerCommand[];
@@ -99,6 +101,8 @@ export function evaluateAssistantTurnProtocol(
   }
 
   const commandCount =
+    parseAdminRequestToolCalls(rawToolCalls).length +
+    parseAdminCommandToolCalls(rawToolCalls).length +
     parseRunShellToolCalls(rawToolCalls).length +
     parseRunLongShellToolCalls(rawToolCalls).length +
     parseSavedServerToolCalls(rawToolCalls).length;
@@ -477,4 +481,42 @@ export async function collectSseStream(
     usage,
     unparsable,
   };
+}
+
+export function parseAdminRequestToolCalls(
+  calls: RawToolCall[],
+): { toolCallId: string; reason: string }[] {
+  return calls.flatMap(call => {
+    if (call.type !== "function" || call.function?.name !== "request_admin_access") return [];
+    const args = parseToolArguments(call.function.arguments);
+    if (
+      !args ||
+      Object.keys(args).some(key => key !== "reason") ||
+      typeof args.reason !== "string" ||
+      !args.reason.trim() ||
+      args.reason.length > 500
+    )
+      return [];
+    return [{ toolCallId: call.id || `orbitssh-call-${randomUUID()}`, reason: args.reason.trim() }];
+  });
+}
+
+export function parseAdminCommandToolCalls(calls: RawToolCall[]): ParsedAiCommand[] {
+  return calls.flatMap(call => {
+    if (call.type !== "function" || call.function?.name !== "run_admin_shell_command") return [];
+    const args = parseToolArguments(call.function.arguments);
+    if (
+      !args ||
+      Object.keys(args).some(key => !["command", "reason", "risk"].includes(key)) ||
+      typeof args.command !== "string" ||
+      !args.command.trim() ||
+      args.command.length > 100_000 ||
+      typeof args.reason !== "string" ||
+      !args.reason.trim() ||
+      !["low", "medium", "high"].includes(String(args.risk))
+    )
+      return [];
+    const command = createCommandFromRecord(args, "执行管理员命令", call.id);
+    return command ? [command] : [];
+  });
 }

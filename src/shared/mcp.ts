@@ -10,6 +10,10 @@ export interface OrbitSshMcpInstallInfo {
 }
 
 export type OrbitSshMcpMethod =
+  | "request_admin_access"
+  | "get_admin_access_status"
+  | "execute_admin_command"
+  | "close_admin_session"
   | "get_status"
   | "list_connections"
   | "execute_command"

@@ -1,3 +1,4 @@
+import { adminManager } from "../privilege/admin-service.js";
 import type { WebContents } from "electron";
 
 import type {
@@ -469,10 +470,14 @@ export function disposeAiTabState(tabId: string): void {
 }
 
 export function disposeAiConversationState(serverId: string, conversationId: string): void {
+  adminManager.closeWhere(
+    (owner, info) => info.connectionId === serverId && owner.endsWith(`:${conversationId}`),
+  );
   conversationContexts.clearConversation(serverId, conversationId);
 }
 
 /** 删除服务器时清理其全部 AI 对话的内存状态。 */
 export function disposeAiServerState(serverId: string): void {
+  adminManager.closeWhere((_owner, info) => info.connectionId === serverId);
   conversationContexts.clearServer(serverId);
 }

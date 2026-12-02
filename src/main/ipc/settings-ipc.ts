@@ -1,3 +1,4 @@
+import { adminManager } from "../privilege/admin-service.js";
 import { ipcMain } from "electron";
 
 import { getSettings, saveSettings } from "../storage/settings-store.js";
@@ -16,6 +17,8 @@ export function registerSettingsIpc(): void {
   ipcMain.handle("settings:get", () => getSettings());
   ipcMain.handle("settings:save", (_event, settings: AppSettings) => {
     const savedSettings = saveSettings(settings);
+    if (!savedSettings.ai.allowMcpAccess)
+      adminManager.closeWhere((_owner, info) => info.source === "mcp");
 
     setMaxConcurrentTransferTasks(savedSettings.connection.sftpMaxConcurrentTransfers);
     setSftpConnectionPoolLimit(savedSettings.connection.sftpMaxConcurrentTransfers);

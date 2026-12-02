@@ -1,3 +1,4 @@
+import { adminManager, MCP_ADMIN_OWNER } from "../privilege/admin-service.js";
 import { getSettings } from "../storage/settings-store.js";
 import { getServerAuthConfig, listServers } from "../storage/server-store.js";
 import { createSshClient } from "../sftp/sftp-transfer-common.js";
@@ -134,5 +135,68 @@ export async function executeMcpCommand(
     };
   } finally {
     client.end();
+  }
+}
+
+/** Admin calls have their own mandatory UI grant, independent of ordinary MCP execution. */
+export async function executeMcpAdminMethod(
+  method: string,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  assertMcpSshAccessEnabled();
+  const fields: Record<string, string[]> = {
+    request_admin_access: ["connectionId", "reason"],
+    get_admin_access_status: ["requestId"],
+    execute_admin_command: ["sessionId", "command", "workingDirectory", "timeoutMs"],
+    close_admin_session: ["sessionId"],
+  };
+  if (!fields[method] || Object.keys(params).some(key => !fields[method]!.includes(key))) {
+    throw new OrbitSshMcpError("INVALID_ARGUMENT", "不支持的管理员请求参数");
+  }
+  try {
+    if (method === "request_admin_access") {
+      return adminManager.request(
+        normalizeRequiredString(params.connectionId, "connectionId"),
+        MCP_ADMIN_OWNER,
+        "mcp",
+        normalizeRequiredString(params.reason, "reason"),
+      );
+    }
+    if (method === "get_admin_access_status") {
+      return adminManager.get(
+        normalizeRequiredString(params.requestId, "requestId"),
+        MCP_ADMIN_OWNER,
+      );
+    }
+    const id = normalizeRequiredString(params.sessionId, "sessionId");
+    if (method === "close_admin_session") {
+      adminManager.close(id, MCP_ADMIN_OWNER);
+      return { status: "closed" };
+    }
+    if (params.workingDirectory !== undefined && typeof params.workingDirectory !== "string") {
+      throw new Error("INVALID_ADMIN_COMMAND");
+    }
+    return await adminManager.execute(
+      id,
+      MCP_ADMIN_OWNER,
+      normalizeRequiredString(params.command, "command"),
+      params.workingDirectory as string | undefined,
+      normalizeTimeoutMs(params.timeoutMs),
+    );
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    const publicCodes = [
+      "ADMIN_SESSION_NOT_FOUND",
+      "ADMIN_SESSION_BUSY",
+      "ADMIN_ACCESS_REQUIRED",
+      "INVALID_ADMIN_COMMAND",
+      "ADMIN_COMMAND_INTERRUPTED",
+      "ADMIN_CONNECTION_NOT_FOUND",
+      "ADMIN_REQUEST_LIMIT",
+    ];
+    throw new OrbitSshMcpError(
+      publicCodes.includes(code) ? code : "ADMIN_REQUEST_FAILED",
+      publicCodes.includes(code) ? code : "管理员请求失败",
+    );
   }
 }

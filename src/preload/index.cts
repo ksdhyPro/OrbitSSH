@@ -83,6 +83,15 @@ import type {
 } from "../shared/port-forward.js";
 
 const orbitSSHApi = {
+  admin: {
+    list: () =>
+      ipcRenderer.invoke("admin:list") as Promise<
+        import("../shared/privilege.js").AdminSessionInfo[]
+      >,
+    approve: (requestId: string, password?: string) =>
+      ipcRenderer.invoke("admin:approve", requestId, password) as Promise<void>,
+    close: (sessionId: string) => ipcRenderer.invoke("admin:close", sessionId) as Promise<void>,
+  },
   about: {
     show: () => ipcRenderer.invoke("about:show") as Promise<boolean>,
   },

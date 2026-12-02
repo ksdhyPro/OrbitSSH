@@ -15,6 +15,7 @@ const distUrl = relativePath =>
 // ---- 测试替身：终端执行、对话存储、模型接口 ----
 const terminal = {
   calls: [],
+  snapshot: null,
   execute: async () => ({ stdout: "", stderr: "", exitCode: 0, timedOut: false, durationMs: 1 }),
 };
 const storeDirectory = await mkdtemp(path.join(os.tmpdir(), "orbitssh-agent-"));
@@ -32,7 +33,7 @@ mock.module(distUrl("logger.js"), {
 });
 mock.module(distUrl("ssh/session-manager.js"), {
   namedExports: {
-    getTerminalContextSnapshot: () => null,
+    getTerminalContextSnapshot: () => terminal.snapshot,
     executeTerminalCommand: async (tabId, command, options) => {
       terminal.calls.push({ tabId, command, options });
       return terminal.execute(command, options);
@@ -148,6 +149,7 @@ function createInput(overrides = {}) {
 
 function reset() {
   terminal.calls = [];
+  terminal.snapshot = null;
   terminal.execute = async () => ({
     stdout: "Filesystem 50%",
     stderr: "",
@@ -564,4 +566,60 @@ test("界面新增的 DeepSeek 与 GLM 模型按 Base URL 识别并应用各自�
         : [`${baseUrl}/chat/completions`],
     );
   }
+});
+
+test("内置 AI 等待 UI 授权后使用独立 root 会话，模型和历史不包含密码", async () => {
+  reset();
+  const { configureAdminService, adminManager } = await import(
+    distUrl("privilege/admin-service.js")
+  );
+  const secret = "test-sudo-credential-unique-2394";
+  const commands = [];
+  configureAdminService({
+    describe: () => ({ name: "demo", host: "test.local", username: "user" }),
+    authenticate: async (_id, password) => {
+      assert.equal(password, secret);
+      return {
+        close() {},
+        execute: async command => {
+          commands.push(command);
+          return { stdout: "0\n", stderr: "", exitCode: 0, timedOut: false, durationMs: 1 };
+        },
+      };
+    },
+  });
+  terminal.snapshot = { serverId: "server-1", status: "connected" };
+  model.responses.push(
+    toolCall("request_admin_access", { reason: "检查管理员身份" }),
+    toolCall("run_admin_shell_command", { command: "id -u", reason: "确认身份", risk: "low" }),
+    finish("已确认管理员身份。"),
+  );
+  const input = createInput({ mode: "full_access" });
+  const running = runtime.runAiChat(input, createSettings());
+  for (
+    let count = 0;
+    count < 100 && !adminManager.list().some(item => item.status === "pending");
+    count++
+  ) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  const pending = adminManager.list().find(item => item.status === "pending");
+  assert.ok(pending);
+  assert.equal(commands.length, 0);
+  await adminManager.approve(pending.requestId, secret);
+  const result = await running;
+  assert.deepEqual(commands, ["id -u"]);
+  assert.equal(terminal.calls.length, 0);
+  assert.equal(result.commandCards[0].command, "[root] id -u");
+  assert.equal(result.messages.at(-1).content, "已确认管理员身份。");
+  const persisted = repository.getConversationRuntimeContext("server-1", input.conversationId);
+  assert.equal(
+    JSON.stringify([model.requests, result, persisted, adminManager.list()]).includes(secret),
+    false,
+  );
+  runtime.disposeAiConversationState("server-1", input.conversationId);
+  assert.equal(
+    adminManager.get(pending.requestId, `builtin:${input.tabId}:${input.conversationId}`).status,
+    "closed",
+  );
 });

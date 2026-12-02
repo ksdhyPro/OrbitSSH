@@ -3,6 +3,46 @@ export const aiTools = [
   {
     type: "function" as const,
     function: {
+      name: "request_admin_access",
+      description:
+        "需要 sudo 或 root 权限时先申请。用户在 OrbitSSH UI 允许并由客户端完成认证；绝不询问、接收或传递密码。此工具等待 UI 处理后返回状态。仅支持当前 SSH 服务器。",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          reason: { type: "string", description: "需要管理员权限的原因" },
+        },
+        required: ["reason"],
+        additionalProperties: false,
+      },
+      strict: true,
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "run_admin_shell_command",
+      description:
+        "在当前对话已获 UI 授权的独立后台 root 会话执行命令，不需要再写 sudo，不占用用户终端。先 request_admin_access；超时或取消会关闭会话。原有命令风险策略仍生效。",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          command: { type: "string", description: "完整 Shell 命令" },
+          reason: { type: "string", description: "执行原因" },
+          risk: {
+            type: "string",
+            enum: ["low", "medium", "high"],
+            description: "命令风险，与普通命令相同",
+          },
+        },
+        required: ["command", "reason", "risk"],
+        additionalProperties: false,
+      },
+      strict: true,
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "run_shell_command",
       description: "在远程服务器上执行一条 Shell 命令，用于查看系统状态、日志、文件、进程等。",
       parameters: {

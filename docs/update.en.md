@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.10.17
+
+1. Added an AI administrator access center. Built-in AI and third-party MCP clients can request an independent background root session; sudo authentication is handled by the app after UI approval, leaving the user's terminal available.
+2. Sudo passwords stay in the client authentication flow. The app can try the saved SSH login password or accept input in a dedicated password field, isolated from chat, model context, MCP responses, and terminal output. Manually entered sudo passwords are not saved.
+3. Added administrator access status, rejection, and revocation. Disconnection, command timeout, and cancellation close the corresponding execution entry. Built-in command risk approvals remain in effect. This first version supports Linux sudo; mandatory TTY, multi-factor authentication, and administrator SFTP are not supported.
+4. Restored the AI sidebar in normal mode and added switching between the sidebar and main AI workspace, with the layout preference saved independently.
+
 ## v1.10.16
 
 1. Fixed AI conversations returning HTTP 400 when forced tool selection conflicted with DeepSeek thinking mode. Tool selection now uses automatic mode while retaining thinking capabilities and local command safety checks.

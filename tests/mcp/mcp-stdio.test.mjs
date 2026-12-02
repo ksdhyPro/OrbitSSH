@@ -90,11 +90,15 @@ async function readMcpTools(runtimeCommand, runtimeArgs, childEnvironment = proc
 
 function assertOrbitSshTools(tools) {
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
+    "close_admin_session",
     "download_file",
+    "execute_admin_command",
     "execute_command",
+    "get_admin_access_status",
     "get_status",
     "get_transfer_status",
     "list_connections",
+    "request_admin_access",
     "upload_file",
   ]);
 

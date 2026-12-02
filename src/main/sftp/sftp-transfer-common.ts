@@ -320,14 +320,28 @@ export async function createSftpClient(
   }
 }
 
-export async function createSshClient(server: ServerAuthConfig): Promise<SshClient> {
+export async function createSshClient(
+  server: ServerAuthConfig,
+  signal?: AbortSignal,
+): Promise<SshClient> {
+  if (signal?.aborted) throw new Error("CONNECTION_CANCELLED");
   const connectOptions = await createServerConnectOptions(server);
+  if (signal?.aborted) throw new Error("CONNECTION_CANCELLED");
   const client = new SshClient();
 
   return new Promise((resolve, reject) => {
+    const cancel = (): void => {
+      client.end();
+      reject(new Error("CONNECTION_CANCELLED"));
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
     client
-      .once("ready", () => resolve(client))
+      .once("ready", () => {
+        signal?.removeEventListener("abort", cancel);
+        resolve(client);
+      })
       .once("error", error => {
+        signal?.removeEventListener("abort", cancel);
         const hostKeyError = describeHostKeyError(error);
         reject(hostKeyError ? new Error(hostKeyError) : error);
       })

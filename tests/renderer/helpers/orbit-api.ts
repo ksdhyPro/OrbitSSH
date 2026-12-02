@@ -27,6 +27,13 @@ export function installOrbitApiMock() {
     });
 
   const api = {
+    admin: {
+      list: vi.fn(
+        async (): Promise<import("../../../src/shared/privilege").AdminSessionInfo[]> => [],
+      ),
+      approve: vi.fn(async (_id: string, _password?: string) => undefined),
+      close: vi.fn(async (_id: string) => undefined),
+    },
     ai: {
       chat: vi.fn(),
       cancel: vi.fn(async () => true),

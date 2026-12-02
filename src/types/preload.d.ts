@@ -85,6 +85,11 @@ import type {
 declare global {
   interface Window {
     orbitSSH: {
+      admin: {
+        list: () => Promise<import("../shared/privilege").AdminSessionInfo[]>;
+        approve: (requestId: string, password?: string) => Promise<void>;
+        close: (sessionId: string) => Promise<void>;
+      };
       about: {
         show: () => Promise<boolean>;
       };

@@ -33,7 +33,7 @@ export function startOrbitSshMcpServer(): void {
       { name: "orbitssh", version: "1.0.0" },
       {
         instructions:
-          "OrbitSSH 必须正在运行且已在“设置 → AI”中开启对应的 SSH 或 SFTP MCP 访问。先获取状态和连接列表，再使用连接 ID 执行命令或传输文件。凭据由 OrbitSSH 内部使用，不会提供给调用方。",
+          "OrbitSSH 必须正在运行且已在“设置 → AI”中开启对应的 SSH 或 SFTP MCP 访问。先获取状态和连接列表，再使用连接 ID 执行命令或传输文件。需要 root 权限时调用 request_admin_access，在 OrbitSSH UI 允许后查询状态并使用 execute_admin_command；不要索取或提交密码。凭据由 OrbitSSH 内部使用，不会提供给调用方。",
       },
     );
 
@@ -65,6 +65,90 @@ export function startOrbitSshMcpServer(): void {
       async () => {
         try {
           return toTextResult(await callOrbitSsh(runtimeDirectory, "list_connections"));
+        } catch (error) {
+          return toToolError(error);
+        }
+      },
+    );
+
+    server.registerTool(
+      "request_admin_access",
+      {
+        title: "申请 AI 管理员权限",
+        description:
+          "在 OrbitSSH UI 请求用户允许创建后台管理员会话。返回 pending 后用 get_admin_access_status 查询，不索取或提交密码。",
+        inputSchema: z
+          .object({ connectionId: z.string().min(1), reason: z.string().min(1).max(500) })
+          .strict(),
+      },
+      async params => {
+        try {
+          return toTextResult(await callOrbitSsh(runtimeDirectory, "request_admin_access", params));
+        } catch (error) {
+          return toToolError(error);
+        }
+      },
+    );
+    server.registerTool(
+      "get_admin_access_status",
+      {
+        title: "查询管理员授权状态",
+        description:
+          "查询申请；ready 时可使用 sessionId 执行管理员命令。pending 或 authenticating 时等待用户在 OrbitSSH 操作，避免频繁查询。",
+        inputSchema: z.object({ requestId: z.string().min(1) }).strict(),
+        annotations: { readOnlyHint: true },
+      },
+      async params => {
+        try {
+          return toTextResult(
+            await callOrbitSsh(runtimeDirectory, "get_admin_access_status", params),
+          );
+        } catch (error) {
+          return toToolError(error);
+        }
+      },
+    );
+    server.registerTool(
+      "execute_admin_command",
+      {
+        title: "在授权的管理员会话执行命令",
+        description:
+          "仅在 UI 授权状态为 ready 时以 root 执行，不需要再加 sudo。每会话一次执行一条命令；超时会关闭管理员会话。",
+        inputSchema: z
+          .object({
+            sessionId: z.string().min(1),
+            command: z.string().min(1).max(100_000),
+            workingDirectory: z.string().min(1).optional(),
+            timeoutMs: z.number().int().min(1000).max(3_600_000).optional(),
+          })
+          .strict(),
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+      },
+      async params => {
+        try {
+          return toTextResult(
+            await callOrbitSsh(
+              runtimeDirectory,
+              "execute_admin_command",
+              params,
+              (params.timeoutMs ?? 60_000) + 10_000,
+            ),
+          );
+        } catch (error) {
+          return toToolError(error);
+        }
+      },
+    );
+    server.registerTool(
+      "close_admin_session",
+      {
+        title: "关闭管理员执行会话",
+        description: "停止接受新命令，并关闭指定的后台管理员会话。",
+        inputSchema: z.object({ sessionId: z.string().min(1) }).strict(),
+      },
+      async params => {
+        try {
+          return toTextResult(await callOrbitSsh(runtimeDirectory, "close_admin_session", params));
         } catch (error) {
           return toToolError(error);
         }

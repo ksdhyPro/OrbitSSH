@@ -14,6 +14,7 @@ import {
 import { ensureOrbitSshMcpRuntimeDirectory } from "../../shared/mcp-runtime.js";
 import {
   executeMcpCommand,
+  executeMcpAdminMethod,
   getMcpAccessStatus,
   listMcpConnections,
   OrbitSshMcpError,
@@ -63,6 +64,11 @@ async function handleRequest(request: OrbitSshMcpRequest): Promise<unknown> {
   }
 
   switch (request.method) {
+    case "request_admin_access":
+    case "get_admin_access_status":
+    case "execute_admin_command":
+    case "close_admin_session":
+      return executeMcpAdminMethod(request.method, request.params ?? {});
     case "get_status":
       return getMcpAccessStatus();
     case "list_connections":
