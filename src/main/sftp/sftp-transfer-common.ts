@@ -276,7 +276,8 @@ export function lstatRemotePath(
         isFile: fileType === 0o100000,
         isSymbolicLink: fileType === 0o120000,
         size: attributes.size,
-        modifyTime: attributes.mtime,
+        // 底层 SFTP 时间戳以秒计，转换为与目录列表一致的毫秒。
+        modifyTime: attributes.mtime * 1000,
       });
     });
   });

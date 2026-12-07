@@ -122,7 +122,7 @@ export function normalizeComparisonPath(value: string): string {
 
 /**
  * 判断能否把源列表的已选项目传到目标列表：
- * 两侧不能都是本地；下载到本地只支持文件；同一服务器内不能传到自身或自身子目录。
+ * 两侧不能都是本地，同一服务器内不能传到自身或自身子目录。
  */
 export function canTransferBetweenPanes(
   sourcePane: TransferPaneState,
@@ -130,8 +130,6 @@ export function canTransferBetweenPanes(
 ): boolean {
   const selectedNodes = getSelectedNodes(sourcePane);
   const hasRemoteEndpoint = !isLocalPane(sourcePane) || !isLocalPane(targetPane);
-  const canDownloadToLocal =
-    !isLocalPane(targetPane) || selectedNodes.every(node => node.type === "file");
   const hasUnsafeSameServerTarget =
     !isLocalPane(sourcePane) &&
     sourcePane.serverId === targetPane.serverId &&
@@ -154,7 +152,6 @@ export function canTransferBetweenPanes(
     targetPane.currentPath &&
     selectedNodes.length > 0 &&
     hasRemoteEndpoint &&
-    canDownloadToLocal &&
     !hasUnsafeSameServerTarget &&
     !sourcePane.loading &&
     !targetPane.loading,

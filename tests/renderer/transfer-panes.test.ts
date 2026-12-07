@@ -74,9 +74,16 @@ describe("文件传输两侧列表", () => {
     expect(canTransferBetweenPanes(source, pane("s1", "/srv"))).toBe(true);
   });
 
-  it("下载到本地只支持文件，文件夹需要使用下载功能", () => {
-    const source = pane("s1", "/srv", [directory("/srv/app")], ["/srv/app"]);
-    expect(canTransferBetweenPanes(source, pane(LOCAL_ENDPOINT_ID, "/tmp"))).toBe(false);
+  it("远程文件和文件夹可以一起传到 Windows 本地目录", () => {
+    const source = pane(
+      "s1",
+      "/srv",
+      [directory("/srv/app"), file("/srv/readme.txt")],
+      ["/srv/app", "/srv/readme.txt"],
+    );
+    expect(
+      canTransferBetweenPanes(source, pane(LOCAL_ENDPOINT_ID, "C:\\Users\\me\\Downloads")),
+    ).toBe(true);
     expect(canTransferBetweenPanes(source, pane("s2", "/backup"))).toBe(true);
   });
 

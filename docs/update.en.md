@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.10.18
+
+1. The dual-pane transfer window can send remote files and folders together to the directory open in the local pane.
+2. Fixed downloads and relays of remote folders incorrectly reporting that unchanged files had been modified.
+
 ## v1.10.17
 
 1. Added an AI administrator access center. Built-in AI and third-party MCP clients can request an independent background root session; sudo authentication is handled by the app after UI approval, leaving the user's terminal available.

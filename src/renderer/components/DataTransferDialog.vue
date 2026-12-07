@@ -705,12 +705,14 @@ async function submitTransferFromPane(paneKey: TransferPaneKey): Promise<void> {
     }
 
     if (isLocalPane(targetPane)) {
+      // 复用文件夹下载流程，直接保存到本地面板当前目录。
       const results = await Promise.all(
         selectedNodes.map(node =>
           window.orbitSSH.sftp.download({
             tabId: sourcePane.tabId,
             path: node.path,
             name: node.name,
+            type: node.type,
             size: node.size,
             localDirectoryPath: targetPane.currentPath,
           }),
